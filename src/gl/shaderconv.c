@@ -519,16 +519,21 @@ char* ConvertShader(const char* pEntry, int isVertex, shaderconv_need_t *need)
   if (!newptr) {
     Tmp = gl4es_inplace_insert(Tmp, GLESFullHeader, Tmp, &tmpsize);
   } else {
-    while(*newptr!=0x0a) newptr++;
-    newptr++;
-    memmove(Tmp, newptr, strlen(newptr)+1);
+    newptr = strchr(newptr, '\n');
+    if(newptr)
+      memmove(Tmp, newptr+1, strlen(newptr+1)+1);
+    else
+      Tmp[0] = '\0';
     Tmp = gl4es_inplace_insert(Tmp, GLESFullHeader, Tmp, &tmpsize);
   }
   int headline = 3;
   // move all "#extension in header zone"
   while (strstr(Tmp, "#extension") && strstr(Tmp, "#extension")>gl4es_getline(Tmp, headline-2)) {
     char* ext = strstr(Tmp, "#extension");
-    size_t l = (uintptr_t)strstr(ext, "\n")-(uintptr_t)ext + sizeof("\n");
+    char* end = strchr(ext, '\n');
+    if(!end)
+      break; // A final directive without a newline must not overrun the source.
+    size_t l = (size_t)(end-ext) + sizeof("\n");
 #ifndef _MSC_VER
     char e[l];
 #else
