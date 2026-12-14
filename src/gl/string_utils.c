@@ -187,7 +187,7 @@ char* gl4es_prev_str(char* Str, char* pBuffer) {
 
 char* gl4es_next_blank(char* pBuffer) {
     if(!pBuffer) return NULL;
-    while(!gl4es_is_blank(*pBuffer))
+    while(*pBuffer && !gl4es_is_blank(*pBuffer))
         ++pBuffer;
     return pBuffer;
 }
