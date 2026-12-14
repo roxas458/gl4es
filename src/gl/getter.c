@@ -260,13 +260,17 @@ const GLubyte* APIENTRY_GL4ES gl4es_glGetString(GLenum name) {
             BuildExtensionsList();
             return glstate->extensions;
 		case GL_VENDOR:
+            if(!gl4es_original_vendor || !*gl4es_original_vendor)
+                return (const GLubyte *)"GL4ES wrapping an unknown hardware";
             if(!vendor_string[0]) {
-                snprintf(vendor_string, 127, "GL4ES wrapping %s", gl4es_original_vendor?gl4es_original_vendor:"an unknown hardware");
+                snprintf(vendor_string, sizeof(vendor_string), "GL4ES wrapping %s", gl4es_original_vendor);
             }
 			return (GLubyte *)vendor_string;
 		case GL_RENDERER:
+            if(!gl4es_original_renderer || !*gl4es_original_renderer)
+                return (const GLubyte *)"GL4ES using an unknown renderer";
             if(!renderer_string[0]) {
-                snprintf(renderer_string, 127, "GL4ES using %s", gl4es_original_renderer?gl4es_original_renderer:"an unknown renderer");
+                snprintf(renderer_string, sizeof(renderer_string), "GL4ES using %s", gl4es_original_renderer);
             }
 			return (GLubyte *)renderer_string;
 		case GL_SHADING_LANGUAGE_VERSION:
