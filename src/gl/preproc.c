@@ -7,6 +7,7 @@
 
 #include "preproc.h"
 #include "string_utils.h"
+#include "shader_comments.h"
 
 //#define DEBUG
 #ifdef DEBUG
@@ -96,7 +97,12 @@ eTokenType NextTokenComment(char **p, uToken *tok) {
             break;
         case ' ':
         case '\t':
-            while(nextc==' ' || nextc=='\t') { int l=strlen(tok->str); tok->str[l]=nextc; tok->str[l+1]=0; (*p)++; nextc=**p; }
+            cnt=1;
+            while(cnt < MAXSTR-1 && (nextc==' ' || nextc=='\t')) {
+                tok->str[cnt++]=nextc;
+                (*p)++; nextc=**p;
+            }
+            tok->str[cnt]=0;
             tok->type = TK_SPACE;
             break;
         case '/':
@@ -168,7 +174,12 @@ eTokenType NextToken(char **p, uToken *tok) {
             break;
         case ' ':
         case '\t':
-            while(nextc==' ' || nextc=='\t') { int l=strlen(tok->str); tok->str[l]=nextc; tok->str[l+1]=0; (*p)++; nextc=**p; }
+            cnt=1;
+            while(cnt < MAXSTR-1 && (nextc==' ' || nextc=='\t')) {
+                tok->str[cnt++]=nextc;
+                (*p)++; nextc=**p;
+            }
+            tok->str[cnt]=0;
             tok->type = TK_SPACE;
             break;
         case '0':
@@ -351,6 +362,15 @@ KHASH_MAP_INIT_STR(alldefine, char*);
 
 char* preproc(const char* code, int keepcomments, int gl_es, extensions_t* exts, char** versionString) {
     DBG(printf("Preproc on: =========\n%s\n=================\n", code);)
+
+    char* stripped = NULL;
+    if(!keepcomments) {
+        stripped = strdup(code);
+        if(stripped) {
+            gl4es_strip_shader_comments(stripped);
+            code = stripped;
+        }
+    }
 
     uToken tok;
     char* p = (char*)code;
@@ -728,17 +748,17 @@ char* preproc(const char* code, int keepcomments, int gl_es, extensions_t* exts,
                     if(tok.type==TK_SPACE) {
                         // nothing...
                     } else if(tok.type==TK_TEXT) {
-                        strncat(*versionString, tok.str, 50);
+                        strncat(*versionString, tok.str, 50-strlen(*versionString));
                         status = 820;
                     } else if(tok.type==TK_INT) {
                         char buff[20] = {0};
                         sprintf(buff, "%d", tok.integer);
-                        strncat(*versionString, buff, 50);
+                        strncat(*versionString, buff, 50-strlen(*versionString));
                         status = 820;
                     } else if(tok.type==TK_FLOAT) {
                         char buff[20] = {0};
                         sprintf(buff, "%g", tok.real);
-                        strncat(*versionString, buff, 50);
+                        strncat(*versionString, buff, 50-strlen(*versionString));
                         status = 820;
                     } else {
                         status = 399; // fallback, syntax error...
@@ -746,18 +766,18 @@ char* preproc(const char* code, int keepcomments, int gl_es, extensions_t* exts,
                     break;
                 case 820:
                     if(tok.type==TK_SPACE) {
-                        strncat(*versionString, " ", 50);
+                        strncat(*versionString, " ", 50-strlen(*versionString));
                         status = 830;
                     } else if(tok.type==TK_TEXT) {
-                        strncat(*versionString, tok.str, 50);
+                        strncat(*versionString, tok.str, 50-strlen(*versionString));
                     } else if(tok.type==TK_INT) {
                         char buff[20] = {0};
                         sprintf(buff, "%d", tok.integer);
-                        strncat(*versionString, buff, 50);
+                        strncat(*versionString, buff, 50-strlen(*versionString));
                     } else if(tok.type==TK_FLOAT) {
                         char buff[20] = {0};
                         sprintf(buff, "%g", tok.real);
-                        strncat(*versionString, buff, 50);
+                        strncat(*versionString, buff, 50-strlen(*versionString));
                     } else if(tok.type==TK_NEWLINE) {
                         oldp = NULL;
                         status = 0;
@@ -769,17 +789,17 @@ char* preproc(const char* code, int keepcomments, int gl_es, extensions_t* exts,
                     if(tok.type==TK_SPACE) {
                         status = 830;
                     } else if(tok.type==TK_TEXT) {
-                        strncat(*versionString, tok.str, 50);
+                        strncat(*versionString, tok.str, 50-strlen(*versionString));
                         status = 820;
                     } else if(tok.type==TK_INT) {
                         char buff[20] = {0};
                         sprintf(buff, "%d", tok.integer);
-                        strncat(*versionString, buff, 50);
+                        strncat(*versionString, buff, 50-strlen(*versionString));
                         status = 820;
                     } else if(tok.type==TK_FLOAT) {
                         char buff[20] = {0};
                         sprintf(buff, "%g", tok.real);
-                        strncat(*versionString, buff, 50);
+                        strncat(*versionString, buff, 50-strlen(*versionString));
                         status = 820;
                     } else if(tok.type==TK_NEWLINE) {
                         oldp = NULL;
@@ -821,5 +841,6 @@ char* preproc(const char* code, int keepcomments, int gl_es, extensions_t* exts,
         free(stackif.ifs);
 
     setlocale(LC_ALL, old_locale);
+    free(stripped);
     return ncode;
 }
