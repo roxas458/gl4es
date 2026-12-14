@@ -508,14 +508,16 @@ void GetHardwareExtensions(int notest)
     SHUT_LOGD("Max Color Attachments: %d / Draw buffers: %d\n", hardext.maxdrawbuffers, hardext.maxcolorattach);
     // get GLES driver signatures...
     const char *vendor = (const char *) gles_glGetString(GL_VENDOR);
-    SHUT_LOGD("Hardware vendor is %s\n", vendor);
-    if(!gl4es_original_vendor) {
-        gl4es_original_vendor = strdup(vendor);
+    SHUT_LOGD("Hardware vendor is %s\n", vendor && *vendor ? vendor : "unknown");
+    if(vendor && *vendor) {
+        if(!gl4es_original_vendor) {
+            gl4es_original_vendor = strdup(vendor);
+        }
+        if(strstr(vendor, "ARM"))
+            hardext.vendor = VEND_ARM;
+        else if(strstr(vendor, "Imagination Technologies"))
+            hardext.vendor = VEND_IMGTEC;
     }
-    if(strstr(vendor, "ARM"))
-        hardext.vendor = VEND_ARM;
-    else if(strstr(vendor, "Imagination Technologies"))
-        hardext.vendor = VEND_IMGTEC;
     if(hardext.esversion>1) {
         if(testGLSL("#version 120", 1))
             hardext.glsl120 = 1;
@@ -526,7 +528,8 @@ void GetHardwareExtensions(int notest)
     }
     if(!gl4es_original_renderer) {
         const char* renderer = (const char *) gles_glGetString(GL_RENDERER);
-        gl4es_original_renderer = strdup(renderer);
+        if(renderer && *renderer)
+            gl4es_original_renderer = strdup(renderer);
     }
     if(hardext.glsl120) {
         SHUT_LOGD("GLSL 120 supported and used\n");
