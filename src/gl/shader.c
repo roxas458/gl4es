@@ -7,6 +7,7 @@
 #include "glstate.h"
 #include "loader.h"
 #include "shaderconv.h"
+#include "runtime_memory.h"
 
 //#define DEBUG
 #ifdef DEBUG
@@ -147,28 +148,21 @@ void APIENTRY_GL4ES gl4es_glCompileShader(GLuint shader) {
 void APIENTRY_GL4ES gl4es_glShaderSource(GLuint shader, GLsizei count, const GLchar * const *string, const GLint *length) {
     DBG(printf("glShaderSource(%d, %d, %p, %p)\n", shader, count, string, length);)
     // sanity check
-    if(count<=0) {
+    if(count<0) {
         errorShim(GL_INVALID_VALUE);
         return;
     }
     CHECK_SHADER(void, shader)
-    // get the size of the shader sources and than concatenate in a single string
-    int l = 0;
-    for (int i=0; i<count; i++) l+=(length && length[i] >= 0)?length[i]:strlen(string[i]);
-    if(glshader->source) free(glshader->source);
-    glshader->source = malloc(l+1);
-    memset(glshader->source, 0, l+1);
-    if(length) {
-        for (int i=0; i<count; i++) {
-            if(length[i] >= 0)
-                strncat(glshader->source, string[i], length[i]);
-            else
-                strcat(glshader->source, string[i]);
-        }
-    } else {
-        for (int i=0; i<count; i++)
-            strcat(glshader->source, string[i]);
+    char *source = NULL;
+    enum gl4es_source_result result = gl4es_join_shader_source(count, string, length, &source);
+    if(result != GL4ES_SOURCE_OK) {
+        errorShim(result == GL4ES_SOURCE_OOM ? GL_OUT_OF_MEMORY : GL_INVALID_VALUE);
+        return;
     }
+    free(glshader->source);
+    free(glshader->converted);
+    glshader->source = source;
+    glshader->converted = NULL;
     LOAD_GLES2(glShaderSource);
     if (gles_glShaderSource) {
         // adapt shader if needed (i.e. not an es2 context and shader is not #version 100)
