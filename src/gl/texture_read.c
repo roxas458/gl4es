@@ -15,6 +15,7 @@
 #include "matrix.h"
 #include "pixel.h"
 #include "raster.h"
+#include "runtime_memory.h"
 
 //#define DEBUG
 #ifdef DEBUG
@@ -86,7 +87,18 @@ void APIENTRY_GL4ES gl4es_glCopyTexImage2D(GLenum target,  GLint level,  GLenum 
         LOAD_GLES(glCopyTexImage2D);
         gles_glCopyTexImage2D(target, level, fmt, x, y, width, height, border);
     } else {
-        void* tmp = malloc(width*height*4);
+        size_t bytes;
+        void *tmp = NULL;
+        int valid = gl4es_checked_rgba_size(width, height, glstate->texture.pack_align, &bytes);
+        if(valid)
+            tmp = malloc(bytes ? bytes : 1);
+        if(!tmp) {
+            readfboEnd();
+            glstate->vao->pack = pack;
+            glstate->vao->unpack = unpack;
+            errorShim((width < 0 || height < 0) ? GL_INVALID_VALUE : GL_OUT_OF_MEMORY);
+            return;
+        }
         gl4es_glReadPixels(x, y, width, height, GL_RGBA, GL_UNSIGNED_BYTE, tmp);
         gl4es_glTexImage2D(target, level, internalformat, width, height, border, GL_RGBA, GL_UNSIGNED_BYTE, tmp);
         free(tmp);
@@ -199,7 +211,15 @@ void APIENTRY_GL4ES gl4es_glReadPixels(GLint x, GLint y, GLsizei width, GLsizei 
     int use_bgra = 0;
     if(glstate->readf==GL_BGRA && glstate->readt==GL_UNSIGNED_BYTE)
         use_bgra = 1;   // if IMPLEMENTATION_READ is BGRA, then use it as it's probably faster then RGBA.
-    GLvoid *pixels = malloc(width*height*4);
+    size_t bytes;
+    GLvoid *pixels = NULL;
+    if(gl4es_checked_rgba_size(width, height, glstate->texture.pack_align, &bytes))
+        pixels = malloc(bytes ? bytes : 1);
+    if(!pixels) {
+        readfboEnd();
+        errorShim((width < 0 || height < 0) ? GL_INVALID_VALUE : GL_OUT_OF_MEMORY);
+        return;
+    }
     gles_glReadPixels(x, y, width, height, use_bgra?GL_BGRA:GL_RGBA, GL_UNSIGNED_BYTE, pixels);
     if (! pixel_convert(pixels, &dst, width, height,
                         use_bgra?GL_BGRA:GL_RGBA, GL_UNSIGNED_BYTE, format, type, 0,glstate->texture.pack_align)) {
