@@ -35,6 +35,15 @@ int main(void)
     int huge[] = {INT_MAX - 1, 2};
     assert(gl4es_join_shader_source(2, parts, huge, &out) == GL4ES_SOURCE_OOM);
     assert(out == NULL);
-    puts("15 runtime memory scenarios passed");
+    size_t bytes = 0;
+    assert(gl4es_checked_rgba_size(3, 2, 4, &bytes) && bytes == 24);
+    assert(gl4es_checked_rgba_size(3, 2, 8, &bytes) && bytes == 32);
+    assert(gl4es_checked_rgba_size(0, 2, 4, &bytes) && bytes == 0);
+    assert(!gl4es_checked_rgba_size(-1, 2, 4, &bytes));
+    assert(!gl4es_checked_rgba_size(1, -1, 4, &bytes));
+    assert(!gl4es_checked_rgba_size(1, 1, 3, &bytes));
+    assert(!gl4es_checked_rgba_size(INT_MAX, 2, 4, &bytes));
+    assert(!gl4es_checked_rgba_size(1024, INT_MAX, 8, &bytes));
+    puts("23 runtime memory scenarios passed");
     return 0;
 }
