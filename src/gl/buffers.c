@@ -176,6 +176,18 @@ void APIENTRY_GL4ES gl4es_glBufferData(GLenum target, GLsizeiptr size, const GLv
         LOGE("Warning, null buffer for target=0x%04X for glBufferData\n", target);
         return;
     }
+    if(size < 0) {
+        errorShim(GL_INVALID_VALUE);
+        return;
+    }
+    void *new_data = buff->data;
+    if(!new_data || size > buff->size) {
+        new_data = malloc(size ? (size_t)size : 1);
+        if(!new_data) {
+            errorShim(GL_OUT_OF_MEMORY);
+            return;
+        }
+    }
     if(target==GL_ARRAY_BUFFER)
         VaoSharedClear(glstate->vao);
     
@@ -203,18 +215,16 @@ void APIENTRY_GL4ES gl4es_glBufferData(GLenum target, GLsizeiptr size, const GLv
         DBG(printf(" => real VBO %d\n", buff->real_buffer);)
     }
         
-    if (buff->data && buff->size<size) {
+    if(data && size)
+        memmove(new_data, data, size);
+    if(new_data != buff->data) {
         free(buff->data);
-        buff->data = NULL;
+        buff->data = new_data;
     }
-    if(!buff->data)
-        buff->data = malloc(size);
     buff->size = size;
     buff->usage = usage;
     DBG(printf("\t buff->data = %p (size=%zd)\n", buff->data, size);)
     buff->access = GL_READ_WRITE;
-    if (data)
-        memcpy(buff->data, data, size);
     // update binded VA
     for (int i=0; i<hardext.maxvattrib; ++i) {
         vertexattrib_t *v = &glstate->vao->vertexattrib[i];
@@ -234,9 +244,14 @@ void APIENTRY_GL4ES gl4es_glNamedBufferData(GLuint buffer, GLsizeiptr size, cons
 		errorShim(GL_INVALID_OPERATION);
         return;
     }
-    if (buff->data) {
-        free(buff->data);
-
+    if(size < 0) {
+        errorShim(GL_INVALID_VALUE);
+        return;
+    }
+    void *new_data = malloc(size ? (size_t)size : 1);
+    if(!new_data) {
+        errorShim(GL_OUT_OF_MEMORY);
+        return;
     }
     int go_real = 0;
     if(     (buff->type==GL_ARRAY_BUFFER || buff->type==GL_ELEMENT_ARRAY_BUFFER) 
@@ -261,10 +276,11 @@ void APIENTRY_GL4ES gl4es_glNamedBufferData(GLuint buffer, GLsizeiptr size, cons
 
     buff->size = size;
     buff->usage = usage;
-    buff->data = malloc(size);
+    if(data && size)
+        memcpy(new_data, data, size);
+    free(buff->data);
+    buff->data = new_data;
     buff->access = GL_READ_WRITE;
-    if (data)
-        memcpy(buff->data, data, size);
     // update binded VA
     for (int i=0; i<hardext.maxvattrib; ++i) {
         vertexattrib_t *v = &glstate->vao->vertexattrib[i];
