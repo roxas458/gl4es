@@ -49,4 +49,22 @@ static inline enum gl4es_source_result gl4es_join_shader_source(
     return GL4ES_SOURCE_OK;
 }
 
+/* Check the padded RGBA8 row size and the total size before allocation.
+ * Limit the result to INT_MAX because downstream pixel routines use ints. */
+static inline int gl4es_checked_rgba_size(int width, int height, int alignment, size_t *bytes)
+{
+    size_t row;
+    if (width < 0 || height < 0 ||
+        (alignment != 1 && alignment != 2 && alignment != 4 && alignment != 8))
+        return 0;
+    if ((size_t)width > ((size_t)INT_MAX - (size_t)(alignment - 1)) / 4)
+        return 0;
+    row = ((size_t)width * 4 + (size_t)(alignment - 1)) &
+          ~(size_t)(alignment - 1);
+    if (row && (size_t)height > (size_t)INT_MAX / row)
+        return 0;
+    *bytes = row * (size_t)height;
+    return 1;
+}
+
 #endif
