@@ -62,9 +62,11 @@ static const char *gbm_lib[] = {
 
 static const char *path_prefix[] = {
     "",
+#ifndef __ANDROID__
     "/opt/vc/lib/",
     "/usr/local/lib/",
     "/usr/lib/",
+#endif
     NULL,
 };
 
@@ -73,10 +75,12 @@ static const char *lib_ext[] = {
     "so.19",
 #endif
     "so",
+#ifndef __ANDROID__
     "so.1",
     "so.2",
     "dylib",
     "dll",
+#endif
     NULL,
 };
 
@@ -84,7 +88,9 @@ static const char *gles2_lib[] = {
     #if defined(BCMHOST)
     "libbrcmGLESv2",
     #endif
+#ifndef __ANDROID__
     "libGLESv2_CM",
+#endif
     "libGLESv2",
     NULL
 };
@@ -128,8 +134,7 @@ void *open_lib(const char **names, const char *override) {
 #endif
     if (override) {
         if ((lib = dlopen(override, flags))) {
-            strncpy(path_name, override, PATH_MAX);
-            if(!globals4es.nobanner) LOGD("LIBGL:loaded: %s\n", path_name);
+            if(!globals4es.nobanner) LOGD("LIBGL:loaded: %s\n", override);
             return lib;
         } else {
             LOGE("LIBGL_GLES override failed: %s\n", dlerror());
@@ -218,7 +223,7 @@ void* APIENTRY_GL4ES proc_address(void *lib, const char *name) {
     // remove if it not needed
     return dlsym((void*)(~(uintptr_t)0), name);
 #elif !defined NO_LOADER
-    return dlsym(lib, name);
+    return lib ? dlsym(lib, name) : NULL;
 #else
     return NULL;
 #endif
