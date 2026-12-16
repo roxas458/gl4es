@@ -44,7 +44,31 @@ It's better to define the CMake Build type, preferably `RelWithDebInfo`, that de
 *Android*
 ---
 
-    An Android.mk is provided that should compile with an NDK
+The fork's experimental Android profile targets arm64-v8a, API 23 and NDK r28 or newer. It builds a shared library named `libGL.so`, not a standalone application.
+
+```sh
+export ANDROID_NDK_HOME=/path/to/android-ndk
+bash scripts/build-android-arm64.sh
+```
+
+The script verifies the resulting AArch64 ELF and its 16 KiB load segment alignment, then copies it to `build/android-arm64/artifacts/arm64-v8a/libGL.so`. CMake and Ninja are required.
+
+The legacy ndk-build module remains static by default. From the repository root, an experimental shared build can be requested with:
+
+```sh
+"$ANDROID_NDK_HOME/ndk-build" NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=Android.mk NDK_APPLICATION_MK=Application.mk GL4ES_BUILD_SHARED=1
+python3 tests/check_android_elf.py libs/arm64-v8a/libGL.so
+```
+
+Host-side tests (no GLES context needed):
+
+```sh
+python3 -m unittest discover -s tests -p test_android_elf.py
+cc -std=c99 tests/runtime_memory_test.c -o /tmp/gl4es-memory-test && /tmp/gl4es-memory-test
+cc -std=c99 tests/shader_comments_test.c -o /tmp/gl4es-comments-test && /tmp/gl4es-comments-test
+```
+
+ELF validation is not proof of device compatibility: embedding, EGL initialization, rendering and actual 16 KiB-device behavior still need testing.
 
 *iOS*
 ---
