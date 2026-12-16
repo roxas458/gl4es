@@ -1,7 +1,7 @@
-cmake_minimum_required(VERSION 2.8.12...3.10)
+cmake_minimum_required(VERSION 3.10...3.19)
 
 # Import modules
-include(CheckCompilerFlag)
+include(CheckCCompilerFlag)
 
 project(gl4es LANGUAGES C)
 
@@ -113,8 +113,9 @@ endif()
 
 # Android
 if(ANDROID)
+    set(NOX11 ON)
+    set(NO_GBM ON)
     add_definitions(-DANDROID)
-    add_definitions(-DNOX11 -DNO_GBM -DDEFAULT_ES=2)
 endif()
 
 if(USE_ANDROID_LOG)
@@ -218,12 +219,12 @@ endif()
 
 link_directories(${CMAKE_SOURCE_DIR}/lib)
 if(NOT WIN32_MSVC)
-    check_compiler_flag(C -std=gnu11 SUPPORTS_GNU11)
-    check_compiler_flag(C -funwind-tables SUPPORTS_UNWIND_TABLES)
+    check_c_compiler_flag(-std=gnu11 SUPPORTS_GNU11)
+    check_c_compiler_flag(-funwind-tables SUPPORTS_UNWIND_TABLES)
     if (SUPPORTS_GNU11)
         add_compile_options(-std=gnu11)
     else()
-        check_compiler_flag(C -std=gnu99 SUPPORTS_GNU99)
+        check_c_compiler_flag(-std=gnu99 SUPPORTS_GNU99)
         if (SUPPORTS_GNU99)
             add_compile_options(-std=gnu99)
         endif()
@@ -250,7 +251,7 @@ else()
     add_definitions("-Dinline=__inline" "-D__func__=__FUNCTION__") # for VC<=13
 endif()
 
-if (CMAKE_CC_COMPILER_ID MATCHES "Clang" OR CMAKE_SYSTEM_NAME MATCHES "Emscripten")
+if (CMAKE_C_COMPILER_ID MATCHES "Clang" OR CMAKE_SYSTEM_NAME MATCHES "Emscripten")
     add_definitions(-Wno-pointer-sign -Wno-dangling-else)
 endif()
 
