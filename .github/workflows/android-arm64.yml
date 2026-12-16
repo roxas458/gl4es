@@ -24,8 +24,15 @@ jobs:
           done
       - name: Install Android NDK r28
         run: |
-          sdkmanager --install "ndk;28.0.12433566"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.0.12433566" >> "$GITHUB_ENV"
+          ndk_dir="$RUNNER_TEMP/android-ndk-r28"
+          if [[ -n "${ANDROID_HOME:-}" && -f "$ANDROID_HOME/ndk/28.0.12433566/build/cmake/android.toolchain.cmake" ]]; then
+            ndk_dir="$ANDROID_HOME/ndk/28.0.12433566"
+          elif [[ ! -f "$ndk_dir/build/cmake/android.toolchain.cmake" ]]; then
+            curl --fail --location --retry 3 https://dl.google.com/android/repository/android-ndk-r28-linux.zip -o "$RUNNER_TEMP/ndk.zip"
+            unzip -q "$RUNNER_TEMP/ndk.zip" -d "$RUNNER_TEMP"
+          fi
+          test -f "$ndk_dir/build/cmake/android.toolchain.cmake"
+          echo "ANDROID_NDK_HOME=$ndk_dir" >> "$GITHUB_ENV"
       - name: Build and verify libGL.so
         run: bash scripts/build-android-arm64.sh
       - uses: actions/upload-artifact@v4
