@@ -204,6 +204,19 @@ void GetHardwareExtensions(int notest)
     LOAD_EGL(eglQueryString);
     LOAD_EGL(eglTerminate);
 
+    if(!egl_eglBindAPI || !egl_eglInitialize || !egl_eglGetDisplay ||
+       !egl_eglCreatePbufferSurface || !egl_eglDestroySurface ||
+       !egl_eglDestroyContext || !egl_eglMakeCurrent ||
+       !egl_eglChooseConfig || !egl_eglCreateContext ||
+       !egl_eglQueryString || !egl_eglTerminate) {
+        LOGE("Cannot probe hardware: required EGL entry points are missing\n");
+        return;
+    }
+#ifdef HYBRIS
+    if(!egl_eglGetPlatformDisplay)
+        return;
+#endif
+
     EGLDisplay eglDisplay;
     EGLSurface eglSurface;
     EGLContext eglContext;
@@ -247,7 +260,7 @@ void GetHardwareExtensions(int notest)
         EGL_NONE
     };
 
-    int configsFound;
+    EGLint configsFound = 0;
     static EGLConfig pbufConfigs[1];
 
 #ifndef NO_GBM
@@ -274,7 +287,10 @@ void GetHardwareExtensions(int notest)
         eglDisplay = egl_eglGetDisplay(EGL_DEFAULT_DISPLAY);
 #endif
 
-    egl_eglBindAPI(EGL_OPENGL_ES_API);
+    if(eglDisplay == EGL_NO_DISPLAY || egl_eglBindAPI(EGL_OPENGL_ES_API) != EGL_TRUE) {
+        LOGE("Cannot probe hardware: EGL display or ES API unavailable\n");
+        return;
+    }
     if (egl_eglInitialize(eglDisplay, NULL, NULL) != EGL_TRUE) {
         LOGE("Error while gathering supported extension (eglInitialize: %s), default to none\n", PrintEGLError(0));
         egl_eglTerminate(eglDisplay);
@@ -324,6 +340,7 @@ void GetHardwareExtensions(int notest)
     eglContext = egl_eglCreateContext(eglDisplay, pbufConfigs[0], EGL_NO_CONTEXT, (hardext.esversion==1)?egl_context_attrib:egl_context_attrib_es2);
     if(!eglContext) {
         SHUT_LOGE("Error while gathering supported extension (eglCreateContext: %s), default to none\n", PrintEGLError(0));
+        egl_eglTerminate(eglDisplay);
         return;
     }
     eglSurface = egl_eglCreatePbufferSurface(eglDisplay, pbufConfigs[0], egl_attribs);
@@ -333,14 +350,30 @@ void GetHardwareExtensions(int notest)
         egl_eglTerminate(eglDisplay);
         return;
     }
-    egl_eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext);
+    if(egl_eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext) != EGL_TRUE) {
+        LOGE("Cannot probe hardware: EGL context activation failed\n");
+        egl_eglDestroySurface(eglDisplay, eglSurface);
+        egl_eglDestroyContext(eglDisplay, eglContext);
+        egl_eglTerminate(eglDisplay);
+        return;
+    }
 #endif
-    tested = 1;
     LOAD_GLES(glGetString);
     LOAD_GLES(glGetIntegerv);
     LOAD_GLES(glGetError);
     // Now get extensions
-    const char *Exts = (const char *) gles_glGetString(GL_EXTENSIONS);
+    const char *Exts = gles_glGetString ? (const char *) gles_glGetString(GL_EXTENSIONS) : NULL;
+    if(!Exts || !gles_glGetIntegerv || !gles_glGetError) {
+        LOGE("Cannot probe hardware: required GLES entry points or extension string unavailable\n");
+#ifndef NOEGL
+        egl_eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+        egl_eglDestroySurface(eglDisplay, eglSurface);
+        egl_eglDestroyContext(eglDisplay, eglContext);
+        egl_eglTerminate(eglDisplay);
+#endif
+        return;
+    }
+    tested = 1;
     // Parse them!
     #define S(A, B, C) if(strstr(Exts, A)) { hardext.B = 1; SHUT_LOGD("Extension %s detected%s",A, C?" and used\n":"\n"); } 
     if(hardext.esversion>1) hardext.npot = 1;
@@ -542,19 +575,19 @@ void GetHardwareExtensions(int notest)
     }
 
 #ifndef NOEGL
-    if(strstr(egl_eglQueryString(eglDisplay, EGL_EXTENSIONS), "EGL_KHR_gl_colorspace")) {
+    if(eglExts && strstr(eglExts, "EGL_KHR_gl_colorspace")) {
         SHUT_LOGD("sRGB surface supported\n");
         hardext.srgb = 1;
     }
-    if(strstr(egl_eglQueryString(eglDisplay, EGL_EXTENSIONS), "EGL_KHR_image_pixmap")) {
+    if(eglExts && strstr(eglExts, "EGL_KHR_image_pixmap")) {
         SHUT_LOGD("EGLImage from Pixmap supported\n");
         hardext.khr_pixmap = 1;
     }
-    if(strstr(egl_eglQueryString(eglDisplay, EGL_EXTENSIONS), "EGL_KHR_gl_texture_2D_image")) {
+    if(eglExts && strstr(eglExts, "EGL_KHR_gl_texture_2D_image")) {
         SHUT_LOGD("EGLImage to Texture2D supported\n");
         hardext.khr_texture_2d = 1;
     }
-    if(strstr(egl_eglQueryString(eglDisplay, EGL_EXTENSIONS), "EGL_KHR_gl_renderbuffer_image")) {
+    if(eglExts && strstr(eglExts, "EGL_KHR_gl_renderbuffer_image")) {
         SHUT_LOGD("EGLImage to RenderBuffer supported\n");
         hardext.khr_renderbuffer = 1;
     }
