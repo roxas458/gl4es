@@ -10,11 +10,12 @@ include $(CLEAR_VARS)
 
 LOCAL_MODULE := GL
 
-LOCAL_C_INCLUDES := $(LOCAL_PATH)/include
+LOCAL_C_INCLUDES := $(LOCAL_PATH)/include $(LOCAL_PATH)/src/util
 
-LOCAL_EXPORT_C_INCLUDES := $(LOCAL_C_INCLUDES) -DBCMHOST
+LOCAL_EXPORT_C_INCLUDES := $(LOCAL_PATH)/include
 
 LOCAL_SRC_FILES := \
+	src/gl/accum.c \
 	src/gl/arbconverter.c \
 	src/gl/arbgenerator.c \
 	src/gl/arbhelper.c \
@@ -88,17 +89,27 @@ LOCAL_SRC_FILES := \
 	src/glx/lookup.c \
 	src/glx/gbm.c \
 	src/glx/streaming.c \
+	src/glx/glx_stubs.c \
+	src/glx/rpi.c \
+	src/glx/utils.c
 
-LOCAL_CFLAGS += -g -std=gnu99 -funwind-tables -O3 -fvisibility=hidden -include include/android_debug.h
+LOCAL_CFLAGS += -std=gnu11 -funwind-tables -fvisibility=hidden -DANDROID -DEGL_NO_X11 -DUSE_ANDROID_LOG
 LOCAL_CFLAGS += -DNOX11
 LOCAL_CFLAGS += -DNO_GBM
 #LOCAL_CFLAGS += -DNO_INIT_CONSTRUCTOR
 LOCAL_CFLAGS += -DDEFAULT_ES=2
-//TODO: maybe temporary?
+# Clang diagnostics for legacy sources.
 LOCAL_CFLAGS += -Wno-typedef-redefinition -Wno-dangling-else
 
-LOCAL_LDLIBS := -llog
-#building as a static lib
-
+# Static remains the default for existing embedding projects.
+ifeq ($(GL4ES_BUILD_SHARED),1)
+LOCAL_LDLIBS := -llog -ldl -lm
+ifneq (,$(filter arm64-v8a x86_64,$(TARGET_ARCH_ABI)))
+LOCAL_LDFLAGS += -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384
+endif
+include $(BUILD_SHARED_LIBRARY)
+else
 LOCAL_CFLAGS += -DSTATICLIB
+LOCAL_EXPORT_LDLIBS := -llog -ldl -lm
 include $(BUILD_STATIC_LIBRARY)
+endif
